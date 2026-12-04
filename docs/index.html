@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShelfSight · ID-POS 分析の例（Snowflake）</title>
+<meta name="description" content="架空のスーパー「はれのひマート」の合成 ID-POS データで、ABC・顧客属性・トレンド・バスケット・ブランド分析と自然言語での質問を試せる Snowflake の例です。">
+<meta property="og:title" content="ShelfSight · ID-POS 分析の例（Snowflake）">
+<meta property="og:description" content="レシートの1行から、売場の次の一手を。ブラウザだけで試せます。">
+<meta property="og:image" content="https://sfc-gh-hwatari.github.io/sfguide-shelfsight-retail-analytics/images/overview.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='1' y='1' width='38' height='38' rx='11' fill='%2329b5e8'/%3E%3Crect x='9' y='22' width='5' height='9' rx='1.5' fill='%23fff' opacity='.75'/%3E%3Crect x='17.5' y='15' width='5' height='16' rx='1.5' fill='%23fff' opacity='.9'/%3E%3Crect x='26' y='9' width='5' height='22' rx='1.5' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f6f9fb;--surface:#fff;--ink:#0f2a3f;--ink2:#3b556a;--muted:#6b8093;--line:#e1e9f0;--brand:#29b5e8;--brand-ink:#0b6c94;--navy:#11567f;--deep:#0a2a42;--chip:#eef6fb;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1622;--surface:#111f2d;--ink:#e8f1f8;--ink2:#b7c8d6;--muted:#8aa0b2;--line:#1f3446;--brand:#3cc3f2;--brand-ink:#7fd8f7;--navy:#2a7fb0;--chip:#14283a;color-scheme:dark}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.8 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"palt"}
+a{color:var(--brand-ink)}a:hover{text-decoration-thickness:2px}
+img{max-width:100%;height:auto;display:block}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:18px;height:58px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;text-decoration:none;color:var(--ink);letter-spacing:-.01em}
+.brand small{font-weight:600;color:var(--muted);font-size:12px}
+nav.links{margin-left:auto;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+nav.links a{color:var(--ink2);text-decoration:none;font-size:13px;font-weight:650;padding:6px 10px;border-radius:8px}
+nav.links a:hover{background:var(--chip);color:var(--ink)}
+nav.links a.cta{background:var(--navy);color:#fff}
+.eyebrow{font-size:11.5px;font-weight:800;letter-spacing:.16em;color:var(--brand-ink);text-transform:uppercase}
+.hero{padding-top:64px;padding-bottom:28px}
+.hero h1{font-size:clamp(32px,5vw,52px);line-height:1.2;letter-spacing:-.02em;margin:14px 0 18px}
+.hero h1 span{background:linear-gradient(90deg,#1590c4,#29b5e8 45%,#14b8a6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{font-size:16.5px;color:var(--ink2);max-width:780px}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0 24px}
+.btn{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 20px;border-radius:12px;font-weight:750;font-size:14.5px;text-decoration:none}
+.btn.primary{background:var(--navy);color:#fff;box-shadow:0 10px 24px -12px rgba(17,86,127,.8)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:28px}
+.meta div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px;font-size:13.5px;color:var(--ink2)}
+.meta b{display:block;font-size:11px;letter-spacing:.12em;color:var(--muted);margin-bottom:2px}
+.shot{border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 70px -34px rgba(10,42,66,.5);background:var(--surface)}
+.note{font-size:12.5px;color:var(--muted);margin-top:12px}
+section{padding:64px 0;border-top:1px solid var(--line)}
+section h2{font-size:clamp(24px,3.4vw,34px);line-height:1.35;letter-spacing:-.015em;margin:10px 0 16px}
+.personas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:28px 0}
+.persona{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px}
+.persona b{font-size:11px;letter-spacing:.12em;color:var(--brand-ink)}
+.persona p{margin:8px 0 0;font-weight:650}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.stat{border-radius:18px;padding:22px;background:linear-gradient(140deg,#0a2a42,#11567f);color:#e9f6fd}
+.stat .v{font-size:40px;font-weight:800;letter-spacing:-.02em;color:#fff;line-height:1.2}
+.stat p{margin:8px 0 0;font-size:13.5px;color:#cfe7f5}
+.stop{display:grid;grid-template-columns:1fr 1.35fr;gap:36px;align-items:center;margin:44px 0}
+.stop:nth-of-type(even) .txt{order:2}
+.stop h3{font-size:21px;margin:0 0 8px;letter-spacing:-.01em}
+.stop p{color:var(--ink2);margin:0 0 12px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tags span{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--chip);color:var(--brand-ink);border:1px solid var(--line)}
+figure{margin:0}
+figcaption{font-size:12.5px;color:var(--muted);margin-top:10px}
+figcaption b{color:var(--ink2)}
+.more{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:20px}
+.more .shot{box-shadow:0 18px 40px -28px rgba(10,42,66,.45)}
+table.caps{width:100%;border-collapse:collapse;margin-top:18px;font-size:14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+table.caps th,table.caps td{padding:14px 16px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.caps th{font-size:12px;color:var(--muted);letter-spacing:.06em;background:color-mix(in srgb,var(--chip) 60%,var(--surface))}
+table.caps td:first-child{font-weight:750;white-space:nowrap}
+.status{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:6px;background:#fef3c7;color:#92400e}
+@media (prefers-color-scheme:dark){.status{background:#422006;color:#fcd34d}}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px}
+.step h3{margin:0 0 8px;font-size:17px}
+pre{background:#0b1f30;color:#d7ecfa;border-radius:12px;padding:14px 16px;overflow:auto;font-size:12.5px;line-height:1.7}
+.step ol,.step ul{padding-left:20px;margin:8px 0;color:var(--ink2)}
+.prompt{background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px;color:var(--ink)}
+footer{border-top:1px solid var(--line);padding:30px 0 60px;font-size:12.5px;color:var(--muted)}
+@media (max-width:860px){.meta,.personas,.stats,.steps,.more{grid-template-columns:1fr}.stop{grid-template-columns:1fr;gap:16px}.stop:nth-of-type(even) .txt{order:0}nav.links a:not(.cta){display:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#"><svg width="28" height="28" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="11" fill="#29b5e8"/><rect x="9" y="22" width="5" height="9" rx="1.5" fill="#fff" opacity=".75"/><rect x="17.5" y="15" width="5" height="16" rx="1.5" fill="#fff" opacity=".9"/><rect x="26" y="9" width="5" height="22" rx="1.5" fill="#fff"/></svg>ShelfSight <small>Snowflake の例</small></a>
+  <nav class="links" aria-label="ページ内リンク">
+    <a href="#walkthrough">ウォークスルー</a><a href="#capabilities">使う機能</a><a href="#start">はじめかた</a>
+    <a href="https://github.com/sfc-gh-hwatari/sfguide-shelfsight-retail-analytics">GitHub</a>
+    <a class="cta" href="try/">Try it</a>
+  </nav>
+</div></header>
+
+<main>
+<div class="wrap hero">
+  <div class="eyebrow">小売 · スーパーマーケット · ID-POS 分析</div>
+  <h1>レシートの1行から、<br><span>売場の次の一手を。</span></h1>
+  <p class="lede">スーパーでは、カテゴリ・販促・店舗運営・PB 開発の担当が、同じレシートを別々の切り口で見ています。この例は、会員 ID 付きの POS データを1つの画面にまとめました。売れ筋の構成、買っている人、一緒に買われる商品、ブランドの乗り換えを、条件を変えながら同じ定義で深掘りできます。日本語での質問にも答えます。</p>
+  <div class="actions">
+    <a class="btn primary" href="try/">ブラウザで試す →</a>
+    <a class="btn ghost" href="https://github.com/sfc-gh-hwatari/sfguide-shelfsight-retail-analytics">リポジトリを見る</a>
+  </div>
+  <div class="meta">
+    <div><b>前提条件</b>ブラウザだけ。アカウントもインストールも不要です</div>
+    <div><b>所要時間</b>見て回るだけなら2〜3分</div>
+    <div><b>費用</b>サンプルモードは無料。データはすべてブラウザ内で集計します</div>
+  </div>
+  <figure class="shot"><img src="images/overview.jpg" width="1440" height="900" alt="ShelfSight の概況画面。2026年10月の売上17.8億円、レシート105万件、客単価1,702円などの KPI、24か月の売上推移、部門別の構成"></figure>
+  <p class="note"><b>合成データ・説明用のロジックです。</b>「はれのひマート」とメーカー・ブランド・会員・数値はすべてリポジトリで生成した架空のものです。実在の企業・店舗・人物とは関係ありません。Snowflake の公式製品ではありません。</p>
+</div>
+
+<section><div class="wrap">
+  <div class="eyebrow">課題</div>
+  <h2>同じレシートなのに、部署ごとに数字が違う。</h2>
+  <p class="lede">カテゴリ担当は売上構成を、CRM 担当は会員の属性を、店舗運営は客数を、PB 担当はシェアを、それぞれ別の集計で見ています。期間や店舗の切り方、客単価やリピート率の定義が少しずつ違うと、会議のたびに数字の突き合わせから始まります。共通の条件と定義で同じデータを見れば、気づいたことをそのまま次の打ち手につなげられます。</p>
+  <div class="personas">
+    <div class="persona"><b>カテゴリマネージャー</b><p>「どの商品が売上を支えていて、どれを棚から外せるか？」</p></div>
+    <div class="persona"><b>販促・CRM 担当</b><p>「このブランドを買っているのは誰で、何と一緒に買われているか？」</p></div>
+    <div class="persona"><b>PB 開発・店舗運営</b><p>「新しい PB はどこから客を取ったのか。客数が落ちた店はどこか？」</p></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="v">27.4%</div><p>PB プレーンヨーグルトの金額シェア（直近6か月）。2025年9月の発売から、主に NB「雪の丘」からの切り替えで伸びました。</p></div>
+    <div class="stat"><div class="v">−20.9%</div><p>近畿の小型店3店の客数（2026年4〜9月の前年比）。3店とも同じ時期に落ちています。</p></div>
+    <div class="stat"><div class="v">3.52</div><p>豆腐と鍋つゆの同時購入リフト（2026年5〜10月）。豆腐を含むレシートは、鍋つゆも入っている確率が平均の3.5倍です。</p></div>
+  </div>
+  <p class="note">数値はすべてこの合成データから計算したものです。</p>
+</div></section>
+
+<section id="walkthrough"><div class="wrap">
+  <div class="eyebrow">ウォークスルー</div>
+  <h2>気づきから打ち手まで、5つの画面</h2>
+
+  <div class="stop">
+    <div class="txt">
+      <h3>ABC分析で、売上を支える商品と見直し候補を分ける</h3>
+      <p>累積構成比 70% までを A、90% までを B、それ以降を C に分類します。商品・小分類・部門のほか、店舗・エリア・業態の切り口にも切り替えられます。前期比が並ぶので、伸びている C ランクも見落としません。</p>
+      <div class="tags"><span>パレート図</span><span>前期比較</span><span>CSV 出力</span></div>
+    </div>
+    <figure><div class="shot"><img src="images/abc.jpg" loading="lazy" width="1440" height="900" alt="ABC分析画面。商品別のパレート図で上位50商品を A・B・C ランクで色分けし、累積構成比の線を重ねている"></div><figcaption><b>ABC分析。</b>A ランクの90 SKU で売上の7割を占め、119 SKU が C ランクです。</figcaption></figure>
+  </div>
+
+  <div class="stop">
+    <div class="txt">
+      <h3>プロファイリングで、そのブランドを買う人を知る</h3>
+      <p>カテゴリの購入者全体を 100 としたとき、ブランドの購入者にどの層が多いかを指数で示します。PB のヨーグルトは 50〜60代とプラチナ会員に強く（指数 128〜148）、30〜40代では弱いことが分かります。</p>
+      <div class="tags"><span>指数</span><span>性年代</span><span>会員ランク</span><span>居住エリア</span></div>
+    </div>
+    <figure><div class="shot"><img src="images/profiling.jpg" loading="lazy" width="1440" height="900" alt="ブランド プロファイリング画面。プレーンヨーグルトの PB はれのひセレクトについて、購入者数・浸透率・リピート率と、性別・年代別の指数チャート"></div><figcaption><b>ブランド プロファイリング。</b>指数 120 以上を緑、80 以下を赤で示します。</figcaption></figure>
+  </div>
+
+  <div class="stop">
+    <div class="txt">
+      <h3>バスケット分析で、一緒に買われるものを見つける</h3>
+      <p>基準の商品やカテゴリを含むレシートで、ほかに何が買われたかを支持度・信頼度・リフトで並べます。カテゴリ間のヒートマップでは、カレールーとじゃがいも・にんじん、牛乳と食パンのような組み合わせが一目で分かります。</p>
+      <div class="tags"><span>リフト</span><span>ヒートマップ</span><span>期間・店舗・顧客で絞り込み</span></div>
+    </div>
+    <figure><div class="shot"><img src="images/basket.jpg" loading="lazy" width="1440" height="900" alt="バスケット分析画面。豆腐を基準に、鍋つゆ・白菜・キムチ・長ねぎ・納豆などが一緒に買われるもののリフト順に並んでいる"></div><figcaption><b>バスケット分析。</b>豆腐を基準にすると、鍋つゆ（リフト 3.52）と白菜が上位に来ます。</figcaption></figure>
+  </div>
+
+  <div class="stop">
+    <div class="txt">
+      <h3>スイッチング分析で、PB がどこから客を取ったか確かめる</h3>
+      <p>2つの期間で会員ごとの「主購入ブランド」を比べ、継続・切り替え・新規・離反に分けます。PB 発売前後の半年ずつでは、PB に切り替えた会員のおよそ8割が NB「雪の丘」からでした。</p>
+      <div class="tags"><span>フロー図</span><span>移動マトリクス</span><span>純増</span></div>
+    </div>
+    <figure><div class="shot"><img src="images/switching.jpg" loading="lazy" width="1440" height="900" alt="ブランド スイッチング画面。期間 A から期間 B へのブランド間の移動を帯の太さで示すフロー図と、移動マトリクス"></div><figcaption><b>ブランド スイッチング。</b>帯の太さは人数です。対角（同じブランドのまま）は継続です。</figcaption></figure>
+  </div>
+
+  <div class="stop">
+    <div class="txt">
+      <h3>だれでも日本語で質問できる</h3>
+      <p>「PB のヨーグルトはどのブランドから客を獲得した？」のように聞くと、表・グラフと要約で答え、実行した SQL も表示します。サンプルモードの回答は事前に用意したもので、画面にもそう表示します。数値は毎回ブラウザ内で再計算するので、ほかの画面と一致します。</p>
+      <div class="tags"><span>Cortex Analyst（Live モード）</span><span>セマンティックビュー</span><span>生成 SQL を表示</span></div>
+    </div>
+    <figure><div class="shot"><img src="images/ask.jpg" loading="lazy" width="1440" height="900" alt="Ask ShelfSight 画面。PB のプレーンヨーグルトはどのブランドから客を獲得したかという質問に、3.7万人が切り替え、そのうち雪の丘からが81.2%と答え、棒グラフと表を表示"></div><figcaption><b>Ask ShelfSight。</b>サンプル回答（事前に用意）であることを明示しています。</figcaption></figure>
+  </div>
+
+  <h3 style="margin-top:56px">ほかの画面</h3>
+  <div class="more">
+    <figure><div class="shot"><img src="images/conditions.jpg" loading="lazy" width="1440" height="900" alt="分析条件の設定画面。期間・店舗・商品・顧客・確認の5ステップで、商品は部門から小分類まで選べる"></div><figcaption><b>分析条件。</b>5ステップで決めた条件が、すべての分析画面に反映されます。</figcaption></figure>
+    <figure><div class="shot"><img src="images/attributes.jpg" loading="lazy" width="1440" height="900" alt="顧客属性画面。男女×年代の購入者構成比の棒グラフと、構成比・購入者数・リピート率の表"></div><figcaption><b>顧客属性。</b>性年代・エリア・曜日と時間帯・購入頻度の4つの切り口。</figcaption></figure>
+    <figure><div class="shot"><img src="images/trend.jpg" loading="lazy" width="1440" height="900" alt="トレンド画面。部門別の月次売上推移の折れ線グラフ"></div><figcaption><b>トレンド。</b>月・週・日の推移と、比較期間との重ね合わせ。</figcaption></figure>
+    <figure><div class="shot"><img src="images/ask-steps.jpg" loading="lazy" width="1440" height="900" alt="Ask ShelfSight で回答を作っている途中の画面。質問の解釈、セマンティックビューの確認、SQL の生成と段階が進む"></div><figcaption><b>途中経過の表示。</b>Live モードの処理の流れを、段階ごとに表示します。</figcaption></figure>
+    <figure><div class="shot"><img src="images/overview-dark.jpg" loading="lazy" width="1440" height="900" alt="概況画面のダークモード表示"></div><figcaption><b>ライトとダーク。</b>OS の設定に合わせ、切り替えボタンもあります。</figcaption></figure>
+  </div>
+</div></section>
+
+<section id="capabilities"><div class="wrap">
+  <div class="eyebrow">しくみ</div>
+  <h2>サンプルモードと Live モード</h2>
+  <p class="lede">いま公開しているのは<b>サンプルモード</b>です。2年分・24店舗・約7.7万レシート（拡大推計で約2,470万件相当）の合成データを列形式の小さなファイルにまとめ、すべての集計をブラウザ内で行います。サーバーも Snowflake アカウントも使いません。Snowflake 上で動かす <b>Live モード</b>は、同じ画面とデータの形のまま次の機能を使う設計です（準備中）。</p>
+  <table class="caps">
+    <thead><tr><th>機能</th><th>この例での使い方</th><th>状態</th></tr></thead>
+    <tbody>
+      <tr><td>セマンティックビュー</td><td>SHELFSIGHT_SV：レシート・明細・商品・店舗・会員を結び、売上・客単価・リピート率・リフトなどの定義を1か所で管理します</td><td><span class="status">準備中</span></td></tr>
+      <tr><td>Cortex Analyst</td><td>日本語の質問を、セマンティックビューに沿った SQL に変換します。よく使う質問は検証済みクエリで固定します</td><td><span class="status">準備中</span></td></tr>
+      <tr><td>Cortex Agents</td><td>質問を計画し、Cortex Analyst を呼び出して表と要約で答えます</td><td><span class="status">準備中</span></td></tr>
+      <tr><td>ウェアハウスでの集計</td><td>各画面の ABC・属性・トレンド・バスケット・スイッチングを、同じ条件の SQL で Snowflake 上で集計します</td><td><span class="status">準備中</span></td></tr>
+    </tbody>
+  </table>
+  <p class="note">Ask の回答に表示している SQL は、Live モードで想定するスキーマ（SHELFSIGHT_DB.RETAIL）向けの例です。</p>
+</div></section>
+
+<section id="start"><div class="wrap">
+  <div class="eyebrow">はじめかた</div>
+  <h2>まずブラウザで、次に手元で</h2>
+  <div class="steps">
+    <div class="step">
+      <h3>1 · アカウント不要</h3>
+      <p><a href="try/">ホストされた例</a>を開くか、同じものを手元で動かします。</p>
+<pre>git clone https://github.com/sfc-gh-hwatari/sfguide-shelfsight-retail-analytics
+cd sfguide-shelfsight-retail-analytics
+npm install &amp;&amp; npm run dev</pre>
+    </div>
+    <div class="step">
+      <h3>2 · データを作り直す</h3>
+      <p>合成データは固定のシードで生成します。店舗数・期間・仕込む傾向は <code>scripts/generate-data.mjs</code> で変えられます。</p>
+<pre>npm run generate-data
+npm run check-data</pre>
+    </div>
+    <div class="step">
+      <h3>3 · Cortex Code で自分のデータに合わせる</h3>
+      <div class="prompt">「自社の POS 明細と商品マスタを、RECEIPTS・RECEIPT_LINES・ITEMS の形のビューにして。元のテーブルは変更しないで」</div>
+      <div class="prompt">「リピート率と客単価の定義をセマンティックビューに追加して、検証済みクエリを作って評価して」</div>
+      <div class="prompt">「バスケット分析の最低件数とリフトの閾値を、うちのカテゴリ構成に合わせて調整して」</div>
+    </div>
+  </div>
+  <p style="margin-top:22px"><a href="https://github.com/sfc-gh-hwatari/sfguide-shelfsight-retail-analytics#readme">構成・データの説明・開発手順は README へ →</a></p>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  担当: Hiroki Watari（Snowflake Japan）· 最終確認: 2026年12月 · <a href="https://github.com/sfc-gh-hwatari/sfguide-shelfsight-retail-analytics/blob/main/LICENSE">Apache 2.0</a><br>
+  これは説明用の例で、現状のまま提供します。Snowflake の公式製品ではなく、Snowflake サポートの対象外です。データはすべて合成です。本番で使う前に必ず確認・テストしてください。このページの数値は、この合成データから計算したものです。
+</div></footer>
+</body>
+</html>

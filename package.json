@@ -1,0 +1,36 @@
+{
+  "name": "sfguide-shelfsight-retail-analytics",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ShelfSight: ID-POS retail analytics example on Snowflake, with a browser-only sample mode on synthetic data.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "generate-data": "node scripts/generate-data.mjs",
+    "check-data": "node scripts/check-data.mjs",
+    "build:example": "node scripts/build-hosted-example.mjs",
+    "capture": "node scripts/capture-screenshots.mjs"
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.17.0",
+    "next": "^16.2.7",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "react-markdown": "^10.1.0",
+    "recharts": "^2.15.0",
+    "tailwind-merge": "^3.6.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.0",
+    "@types/node": "^25.9.1",
+    "@types/react": "^19.2.16",
+    "@types/react-dom": "^19.2.3",
+    "playwright": "^1.57.0",
+    "postcss": "^8.5.15",
+    "tailwindcss": "^4.3.0",
+    "typescript": "^6.0.3"
+  }
+}

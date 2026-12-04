@@ -1,0 +1,5 @@
+:HL["/sfguide-shelfsight-retail-analytics/try/_next/static/chunks/2h8aap29-owkx.css","style"]
+3:[["children",{"s":"__PAGE__","h":160}]]
+2:[["children",{"s":"trend","h":96,"c":"$Q3"}]]
+1:[["children",{"s":"analysis","h":96,"c":"$Q2"}]]
+0:{"b":"uF0vhmpMfqimewzFD66ky","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
